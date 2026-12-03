@@ -22,7 +22,7 @@ const InvoiceEditor = ({ open, onOpenChange, invoice, clients = [], onSaved }) =
     setF(
       invoice
         ? { ...invoice, issueDate: toDateInput(invoice.issueDate), dueDate: toDateInput(invoice.dueDate) }
-        : { clientId: "", billingName: "", billingEmail: "", billingAddress: "", clientGstin: "", placeOfSupply: "Maharashtra", interState: false, items: [{ ...blankItem }], discount: 0, taxPercent: 18, issueDate: toDateInput(new Date()), dueDate: toDateInput(new Date(Date.now() + 7 * 86400000)), notes: "", terms: "" }
+        : { clientId: "", billingName: "", billingEmail: "", billingPhone: "", billingAddress: "", clientGstin: "", placeOfSupply: "Maharashtra", interState: false, items: [{ ...blankItem }], discount: 0, taxPercent: 18, issueDate: toDateInput(new Date()), dueDate: toDateInput(new Date(Date.now() + 7 * 86400000)), notes: "", terms: "" }
     );
   }, [open, invoice]);
   const totals = useMemo(() => {
@@ -43,6 +43,7 @@ const InvoiceEditor = ({ open, onOpenChange, invoice, clients = [], onSaved }) =
       ...(invoice ? {} : { clientId: f.clientId }),
       billingName: f.billingName,
       billingEmail: f.billingEmail,
+      billingPhone: f.billingPhone || "",
       billingAddress: f.billingAddress,
       clientGstin: f.clientGstin,
       placeOfSupply: f.placeOfSupply,
@@ -86,6 +87,7 @@ const InvoiceEditor = ({ open, onOpenChange, invoice, clients = [], onSaved }) =
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="grid gap-1"><Label>Bill to (legal name)</Label><Input value={f.billingName} onChange={(e) => set("billingName", e.target.value)} placeholder="Defaults to the brand name" /></div>
             <div className="grid gap-1"><Label>Billing email</Label><Input value={f.billingEmail} onChange={(e) => set("billingEmail", e.target.value)} placeholder="Defaults to the client's email" /></div>
+            <div className="grid gap-1"><Label>WhatsApp number</Label><Input value={f.billingPhone || ""} onChange={(e) => set("billingPhone", e.target.value)} placeholder="Defaults to the client's phone" /></div>
             <div className="grid gap-1"><Label>Client GSTIN</Label><Input value={f.clientGstin} onChange={(e) => set("clientGstin", e.target.value.toUpperCase())} /></div>
             <div className="grid gap-1"><Label>Place of supply</Label><Input value={f.placeOfSupply} onChange={(e) => set("placeOfSupply", e.target.value)} /></div>
           </div>

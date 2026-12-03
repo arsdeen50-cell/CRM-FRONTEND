@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Receipt, Plus, Download, Send, Link2, IndianRupee, Edit, Ban, Trash2, CheckCheck, RefreshCw, BellRing } from "lucide-react";
+import { Receipt, Plus, Download, Send, Link2, IndianRupee, Edit, Ban, Trash2, CheckCheck, RefreshCw, BellRing, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import CrmRoute from "@/components/crm/CrmRoute";
 import PageHeader, { Stat, Pill } from "@/components/crm/PageHeader";
@@ -14,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import axiosInstance from "@/utils/axiosConfig";
 import { money, day, errMsg } from "@/lib/publicApi";
-import { downloadFile, toDateInput } from "@/lib/crmOutreach";
+import { downloadFile, toDateInput, whatsappNumber, COMPANY_NAME } from "@/lib/crmOutreach";
+import { Textarea } from "@/components/ui/textarea";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { confirmDialog, promptDialog } from "@/components/ui/app-dialogs";
 
@@ -67,12 +68,83 @@ const PaymentDialog = ({ invoice, onOpenChange, onDone }) => {
   );
 };
 
+// Share an invoice on WhatsApp: opens a chat with the client and a ready message
+// containing the invoice link (the client can view and download the PDF from it).
+const LINK = "{invoice link}";
+const waMessage = (inv) =>
+  [
+    `Hi ${inv.billingName || inv.clientName || ""},`.replace(/ ,$/, ","),
+    "",
+    `Please find invoice ${inv.invoiceNo} from ${COMPANY_NAME} for ${money(inv.status === "Partially Paid" ? inv.balance : inv.total)}${inv.dueDate ? `, due on ${day(inv.dueDate)}` : ""}.`,
+    "",
+    `View / download the invoice: ${LINK}`,
+    "",
+    "Thank you!",
+  ].join("\n");
+
+const WhatsAppDialog = ({ invoice, onOpenChange, onDone }) => {
+  const [phone, setPhone] = useState("");
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!invoice) return;
+    setPhone(invoice.billingPhone || invoice.clientPhone || "");
+    setText(waMessage(invoice));
+  }, [invoice]);
+  const send = async () => {
+    const number = whatsappNumber(phone);
+    if (number.length < 10) return toast.error("Enter the client's WhatsApp number");
+    // Open the tab now so the browser doesn't block it as a pop-up; fill it in once the link is ready.
+    const win = window.open("", "_blank");
+    setSaving(true);
+    try {
+      const { data } = await axiosInstance.post(`/v1/invoice/${invoice._id}/whatsapp`, { phone });
+      let body = text.split(LINK).join(data.publicUrl);
+      if (data.payUrl && !body.includes(data.payUrl)) body = body.replace("\n\nThank you!", `\nPay online: ${data.payUrl}\n\nThank you!`);
+      const url = `https://wa.me/${number}?text=${encodeURIComponent(body)}`;
+      if (win) win.location.href = url;
+      else window.location.href = url;
+      toast.success("WhatsApp opened - press send there");
+      onOpenChange(false);
+      onDone();
+    } catch (err) {
+      win?.close();
+      toast.error(errMsg(err, "Could not prepare the invoice link"));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Dialog open={!!invoice} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Send {invoice?.invoiceNo} on WhatsApp</DialogTitle>
+          <DialogDescription>{"WhatsApp opens with this message ready to send. The link lets the client view and download the PDF"}{invoice?.status === "Draft" ? ", and the invoice is marked as sent" : ""}.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid gap-1"><Label>{"Client's WhatsApp number"}</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="10-digit number or with country code" /></div>
+          <div className="grid gap-1">
+            <Label>Message</Label>
+            <Textarea rows={9} value={text} onChange={(e) => setText(e.target.value)} />
+            <p className="text-xs text-muted-foreground">{`${LINK} is replaced with the invoice's link when WhatsApp opens.`}</p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button onClick={send} disabled={saving} className="bg-green-600 hover:bg-green-700 text-white"><MessageCircle className="h-4 w-4 mr-1" /> {saving ? "Preparing..." : "Open WhatsApp"}</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const Invoices = () => {
   const [data, setData] = useState(null);
   const [filter, setFilter] = useState("All");
   const [clients, setClients] = useState([]);
   const [editing, setEditing] = useState(undefined);
   const [paying, setPaying] = useState(null);
+  const [sharing, setSharing] = useState(null);
   const [busy, setBusy] = useState("");
   const integrations = useIntegrations();
   const load = useCallback(async () => {
@@ -187,6 +259,7 @@ const Invoices = () => {
                         <RowActions
                           items={[
                             { label: "Email invoice + pay link", icon: Send, onClick: () => act(inv, "send"), hidden: ["Paid", "Cancelled"].includes(inv.status), disabled: busy === inv._id + "send" },
+                            { label: "Send on WhatsApp", icon: MessageCircle, onClick: () => setSharing(inv), hidden: inv.status === "Cancelled" },
                             { label: "Copy invoice / pay link", icon: Link2, onClick: () => act(inv, "link"), hidden: ["Paid", "Cancelled"].includes(inv.status) },
                             { label: "Mark as sent", icon: CheckCheck, onClick: () => act(inv, "sent"), hidden: inv.status !== "Draft" },
                             { label: "Send payment reminder", icon: BellRing, onClick: () => act(inv, "remind"), hidden: ["Draft", "Paid", "Cancelled"].includes(inv.status) },
@@ -206,6 +279,7 @@ const Invoices = () => {
         </Card>
         <InvoiceEditor open={editing !== undefined} onOpenChange={(o) => !o && setEditing(undefined)} invoice={editing} clients={clients} onSaved={load} />
         <PaymentDialog invoice={paying} onOpenChange={(o) => !o && setPaying(null)} onDone={load} />
+        <WhatsAppDialog invoice={sharing} onOpenChange={(o) => !o && setSharing(null)} onDone={load} />
       </div>
     </CrmRoute>
   );
