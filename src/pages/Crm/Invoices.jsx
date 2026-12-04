@@ -71,6 +71,16 @@ const PaymentDialog = ({ invoice, onOpenChange, onDone }) => {
 // Share an invoice on WhatsApp: opens a chat with the client and a ready message
 // containing the invoice link (the client can view and download the PDF from it).
 const LINK = "{invoice link}";
+const waReminder = (inv) =>
+  [
+    `Hi ${inv.billingName || inv.clientName || ""},`.replace(/ ,$/, ","),
+    "",
+    `A gentle reminder that invoice ${inv.invoiceNo} for ${money(inv.balance)} ${inv.dueDate && new Date(inv.dueDate) < new Date() ? "was" : "is"} due on ${day(inv.dueDate)}.`,
+    "",
+    `You can view the invoice and pay here: ${LINK}`,
+    "",
+    "Please ignore this if you've already paid. Thank you!",
+  ].join("\n");
 const waMessage = (inv) =>
   [
     `Hi ${inv.billingName || inv.clientName || ""},`.replace(/ ,$/, ","),
@@ -82,15 +92,15 @@ const waMessage = (inv) =>
     "Thank you!",
   ].join("\n");
 
-const WhatsAppDialog = ({ invoice, onOpenChange, onDone }) => {
+const WhatsAppDialog = ({ invoice, reminder = false, onOpenChange, onDone }) => {
   const [phone, setPhone] = useState("");
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!invoice) return;
     setPhone(invoice.billingPhone || invoice.clientPhone || "");
-    setText(waMessage(invoice));
-  }, [invoice]);
+    setText(reminder ? waReminder(invoice) : waMessage(invoice));
+  }, [invoice, reminder]);
   const send = async () => {
     const number = whatsappNumber(phone);
     if (number.length < 10) return toast.error("Enter the client's WhatsApp number");
@@ -98,9 +108,9 @@ const WhatsAppDialog = ({ invoice, onOpenChange, onDone }) => {
     const win = window.open("", "_blank");
     setSaving(true);
     try {
-      const { data } = await axiosInstance.post(`/v1/invoice/${invoice._id}/whatsapp`, { phone });
+      const { data } = await axiosInstance.post(`/v1/invoice/${invoice._id}/whatsapp`, { phone, reminder });
       let body = text.split(LINK).join(data.publicUrl);
-      if (data.payUrl && !body.includes(data.payUrl)) body = body.replace("\n\nThank you!", `\nPay online: ${data.payUrl}\n\nThank you!`);
+      if (!reminder && data.payUrl && !body.includes(data.payUrl)) body = body.replace("\n\nThank you!", `\nPay online: ${data.payUrl}\n\nThank you!`);
       const url = `https://wa.me/${number}?text=${encodeURIComponent(body)}`;
       if (win) win.location.href = url;
       else window.location.href = url;
@@ -118,7 +128,7 @@ const WhatsAppDialog = ({ invoice, onOpenChange, onDone }) => {
     <Dialog open={!!invoice} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Send {invoice?.invoiceNo} on WhatsApp</DialogTitle>
+          <DialogTitle>{reminder ? `Payment reminder for ${invoice?.invoiceNo || ""}` : `Send ${invoice?.invoiceNo || ""} on WhatsApp`}</DialogTitle>
           <DialogDescription>{"WhatsApp opens with this message ready to send. The link lets the client view and download the PDF"}{invoice?.status === "Draft" ? ", and the invoice is marked as sent" : ""}.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -259,10 +269,11 @@ const Invoices = () => {
                         <RowActions
                           items={[
                             { label: "Email invoice + pay link", icon: Send, onClick: () => act(inv, "send"), hidden: ["Paid", "Cancelled"].includes(inv.status), disabled: busy === inv._id + "send" },
-                            { label: "Send on WhatsApp", icon: MessageCircle, onClick: () => setSharing(inv), hidden: inv.status === "Cancelled" },
+                            { label: "Send on WhatsApp", icon: MessageCircle, onClick: () => setSharing({ inv }), hidden: inv.status === "Cancelled" },
                             { label: "Copy invoice / pay link", icon: Link2, onClick: () => act(inv, "link"), hidden: ["Paid", "Cancelled"].includes(inv.status) },
                             { label: "Mark as sent", icon: CheckCheck, onClick: () => act(inv, "sent"), hidden: inv.status !== "Draft" },
-                            { label: "Send payment reminder", icon: BellRing, onClick: () => act(inv, "remind"), hidden: ["Draft", "Paid", "Cancelled"].includes(inv.status) },
+                            { label: "WhatsApp payment reminder", icon: MessageCircle, onClick: () => setSharing({ inv, reminder: true }), hidden: !["Sent", "Partially Paid"].includes(inv.status) || !(inv.balance > 0) },
+                            { label: "Email payment reminder", icon: BellRing, onClick: () => act(inv, "remind"), hidden: ["Draft", "Paid", "Cancelled"].includes(inv.status) },
                             { label: "Edit", icon: Edit, onClick: () => setEditing(inv), hidden: ["Paid", "Cancelled"].includes(inv.status) },
                             "-",
                             { label: "Delete draft", icon: Trash2, onClick: () => act(inv, "delete"), danger: true, hidden: inv.status !== "Draft" },
@@ -279,7 +290,7 @@ const Invoices = () => {
         </Card>
         <InvoiceEditor open={editing !== undefined} onOpenChange={(o) => !o && setEditing(undefined)} invoice={editing} clients={clients} onSaved={load} />
         <PaymentDialog invoice={paying} onOpenChange={(o) => !o && setPaying(null)} onDone={load} />
-        <WhatsAppDialog invoice={sharing} onOpenChange={(o) => !o && setSharing(null)} onDone={load} />
+        <WhatsAppDialog invoice={sharing?.inv || null} reminder={!!sharing?.reminder} onOpenChange={(o) => !o && setSharing(null)} onDone={load} />
       </div>
     </CrmRoute>
   );
