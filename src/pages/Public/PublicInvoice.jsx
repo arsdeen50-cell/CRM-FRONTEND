@@ -52,10 +52,22 @@ const PublicInvoice = () => {
         ) : (
           <div className="space-y-3">
             {inv.payUrl && <a href={inv.payUrl} className="block text-center bg-primary hover:bg-primary/90 text-white font-medium rounded-md py-3">Pay {money(inv.balance, cur)} online</a>}
+            {inv.upiUrl && (
+              <div className="rounded-md border p-4 flex flex-col sm:flex-row items-center gap-4">
+                <img src={`${backend_url}/v1/public/invoice/${token}/upi-qr.svg`} alt="UPI QR code" className="hidden sm:block w-36 h-36" />
+                <div className="flex-1 w-full space-y-2 text-center sm:text-left">
+                  <p className="font-medium">Pay {money(inv.balance, cur)} by UPI</p>
+                  <p className="hidden sm:block text-sm text-muted-foreground">Scan with GPay, PhonePe, Paytm or any UPI app - the amount is filled in.</p>
+                  <a href={inv.upiUrl} className="sm:hidden block text-center bg-green-600 hover:bg-green-700 text-white font-medium rounded-md py-3">Pay with UPI app</a>
+                  {inv.bank?.upi && <p className="text-xs text-muted-foreground">UPI ID: {inv.bank.upi}</p>}
+                </div>
+              </div>
+            )}
             {(inv.bank?.account || inv.bank?.upi) && (
               <div className="text-sm bg-gray-50 rounded-md p-3">
                 <p className="font-medium mb-1">{inv.payUrl ? "Or pay by bank transfer / UPI" : "Pay by bank transfer / UPI"}</p>
-                {inv.bank.name && <p>Bank: {inv.bank.name}</p>}
+                {inv.bank.holder && <p>Name: {inv.bank.holder}</p>}
+                {inv.bank.name && <p>Bank: {inv.bank.name}{inv.bank.branch ? `, ${inv.bank.branch}` : ""}</p>}
                 {inv.bank.account && <p>Account: {inv.bank.account}</p>}
                 {inv.bank.ifsc && <p>IFSC: {inv.bank.ifsc}</p>}
                 {inv.bank.upi && <p>UPI: {inv.bank.upi}</p>}
@@ -64,7 +76,7 @@ const PublicInvoice = () => {
             )}
           </div>
         )}
-        <a href={`${backend_url}/v1/public/invoice/${token}/pdf`} target="_blank" rel="noreferrer" className="inline-block text-sm text-brand underline">Download PDF</a>
+        <a href={`${backend_url}/v1/public/invoice/${token}/pdf`} target="_blank" rel="noreferrer" className="block text-center border rounded-md py-2.5 text-sm font-medium hover:bg-gray-50">Download invoice PDF</a>
       </div>
     </div>
   );
