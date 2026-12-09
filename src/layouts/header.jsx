@@ -19,6 +19,7 @@ import axiosInstance from "@/utils/axiosConfig";
 import DemoResetItem from "@/components/DemoResetItem";
 import NotificationBell from "@/components/NotificationBell";
 import { InstallAppItem } from "@/components/AppUpdates";
+import { SALON } from "@/constants/brand";
 
 export const Header = ({ collapsed, setCollapsed }) => {
     const { theme, setTheme } = useTheme();
@@ -112,7 +113,7 @@ export const Header = ({ collapsed, setCollapsed }) => {
                             <div className="min-w-0">
                                 <p className="truncate font-medium">{user?.fullname || "Guest"}</p>
                                 <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
-                                <p className="text-xs capitalize text-muted-foreground">{user?.role}</p>
+                                <p className="text-xs capitalize text-muted-foreground">{SALON ? { admin: "Super Admin", manager: "Admin" }[user?.role] || "Staff" : user?.role}</p>
                             </div>
                         </div>
                         <div className="p-1">

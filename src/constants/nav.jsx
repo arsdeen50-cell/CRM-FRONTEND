@@ -1,9 +1,9 @@
 import {
   LayoutDashboard, CheckSquare, Target, Users, CalendarClock, FileText, Trophy, Inbox, Repeat, ClipboardList,
   Briefcase, CalendarRange, Timer, Receipt, Repeat2, TrendingUp, KeyRound, UserCircle, CalendarCheck, CalendarDays,
-  Wallet, DoorOpen, UserPlus, Settings, ShieldCheck, BarChart3, FileUp, MessageSquareText, History, Plug, Contact, ReceiptIndianRupee, LineChart, Workflow, SlidersHorizontal, Star, Megaphone,
+  Wallet, DoorOpen, UserPlus, Settings, ShieldCheck, BarChart3, Scissors, UserCog, FileUp, MessageSquareText, History, Plug, Contact, ReceiptIndianRupee, LineChart, Workflow, SlidersHorizontal, Star, Megaphone,
 } from "lucide-react";
-import { pageHidden } from "@/constants/brand";
+import { pageHidden, SALON } from "@/constants/brand";
 
 /* Every page in one place. `show` decides who sees it (the API enforces access; this just hides links
    people can't use). ctx = { admin, sales, outreach, influencers, teamLead }. The sidebar, the CRM page and the
@@ -96,7 +96,53 @@ export const NAV_GROUPS = [
   },
 ];
 
-export const visibleNav = (ctx, user) =>
-  NAV_GROUPS.filter((g) => !g.show || g.show(ctx))
-    .map((g) => ({ ...g, items: g.items.filter((i) => (!i.show || i.show(ctx)) && (typeof i.to !== "string" || !pageHidden(i.to))).map((i) => ({ ...i, to: typeof i.to === "function" ? i.to(user) : i.to })) }))
+/* Salon copies. Levels come from the login's role: admin = Super Admin, manager = Admin, others = staff. */
+export const SALON_NAV_GROUPS = [
+  {
+    key: "home",
+    title: "Home",
+    items: [
+      { label: "Schedule", to: "/", icon: CalendarDays, end: true, show: (c) => c.level !== "staff" },
+      { label: "My appointments", to: "/", icon: CalendarDays, end: true, show: (c) => c.level === "staff" },
+    ],
+  },
+  {
+    key: "salon",
+    title: "Salon",
+    show: (c) => c.level !== "staff",
+    items: [
+      { label: "Customers", to: "/salon/customers", icon: Contact },
+      { label: "Billing", to: "/salon/billing", icon: Receipt },
+      { label: "Services & prices", to: "/salon/services", icon: Scissors },
+      { label: "Staff", to: "/salon/staff", icon: UserCog },
+    ],
+  },
+  {
+    key: "owner",
+    title: "Owner",
+    show: (c) => c.level === "super",
+    items: [
+      { label: "Reports", to: "/salon/reports", icon: BarChart3 },
+      { label: "Salon settings", to: "/salon/settings", icon: Settings },
+      { label: "Audit log", to: "/crm/audit-log", icon: History },
+    ],
+  },
+  {
+    key: "me",
+    title: "Me",
+    items: [
+      { label: "My profile", to: (u) => `/hr/people/${u?._id}`, icon: UserCircle },
+      { label: "Attendance", to: "/hr/attendance", icon: CalendarCheck },
+      { label: "Leave", to: "/leave", icon: CalendarDays },
+    ],
+  },
+];
+const salonLevel = (role) => (role === "admin" ? "super" : role === "manager" ? "admin" : "staff");
+
+export const visibleNav = (ctx, user) => {
+  const c = SALON ? { ...ctx, level: salonLevel(user?.role) } : ctx;
+  return (SALON ? SALON_NAV_GROUPS : NAV_GROUPS)
+    .filter((g) => !g.show || g.show(c))
+    .map((g) => ({ ...g, items: g.items.filter((i) => (!i.show || i.show(c)) && (typeof i.to !== "string" || !pageHidden(i.to))).map((i) => ({ ...i, to: typeof i.to === "function" ? i.to(user) : i.to })) }))
     .filter((g) => g.items.length);
+};

@@ -5,7 +5,8 @@
      VITE_BRAND_COLOR=#ff785a                  accent colour (buttons, links, active menu item)
      VITE_BRAND_TAGLINE="..."                  headline on the login page
      VITE_BRAND_POINTS="One|Two|Three"         three short lines under it
-     VITE_HIDE_PAGES=/crm/content,/crm/portal  menu items to hide for this client */
+     VITE_HIDE_PAGES=/crm/content,/crm/portal  menu items to hide for this client
+     VITE_SALON_MODE=true                      salon CRM (needs SALON_MODE=true on the backend) */
 const env = import.meta.env;
 const list = (v, sep) => String(v || "").split(sep).map((s) => s.trim()).filter(Boolean);
 
@@ -19,6 +20,8 @@ export const BRAND = {
   hiddenPages: list(env.VITE_HIDE_PAGES, ","),
 };
 export const isWhiteLabel = !!env.VITE_BRAND_NAME;
+// Salon copies (VITE_SALON_MODE=true): bookings, services, staff and billing replace the agency pages
+export const SALON = env.VITE_SALON_MODE === "true";
 export const pageHidden = (path) => BRAND.hiddenPages.some((p) => path === p || path.startsWith(`${p}/`));
 
 const hexToHsl = (hex) => {

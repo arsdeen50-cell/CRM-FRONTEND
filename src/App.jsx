@@ -72,6 +72,17 @@ const Roster = lazy(() => import("./pages/HR/Roster"));
 const Exits = lazy(() => import("./pages/HR/Exits"));
 const Expenses = lazy(() => import("./pages/HR/Expenses"));
 const ExitDetail = lazy(() => import("./pages/HR/ExitDetail"));
+// Salon copies (VITE_SALON_MODE=true)
+import { SALON } from "@/constants/brand";
+const SalonToday = lazy(() => import("./pages/Salon/Today"));
+const SalonCustomers = lazy(() => import("./pages/Salon/Customers"));
+const SalonCustomerDetail = lazy(() => import("./pages/Salon/Customers").then((m) => ({ default: m.CustomerDetailPage })));
+const SalonServices = lazy(() => import("./pages/Salon/Services"));
+const SalonStaff = lazy(() => import("./pages/Salon/Staff"));
+const SalonBilling = lazy(() => import("./pages/Salon/Billing"));
+const SalonBill = lazy(() => import("./pages/Salon/Billing").then((m) => ({ default: m.BillPage })));
+const SalonReports = lazy(() => import("./pages/Salon/SalonReports"));
+const SalonSettings = lazy(() => import("./pages/Salon/SalonSettings"));
 
 const PrivateRoute = ({ children }) => {
   const { user } = useSelector((state) => state.auth);
@@ -151,7 +162,19 @@ function App() {
         </PrivateRoute>
       ),
       children: [
-        { index: true, element: <DashboardPage /> },
+        { index: true, element: SALON ? <SalonToday /> : <DashboardPage /> },
+        ...(SALON
+          ? [
+              { path: "salon/customers", element: <SalonCustomers /> },
+              { path: "salon/customers/:id", element: <SalonCustomerDetail /> },
+              { path: "salon/services", element: <SalonServices /> },
+              { path: "salon/staff", element: <SalonStaff /> },
+              { path: "salon/billing", element: <SalonBilling /> },
+              { path: "salon/bills/:id", element: <SalonBill /> },
+              { path: "salon/reports", element: <SalonReports /> },
+              { path: "salon/settings", element: <SalonSettings /> },
+            ]
+          : []),
         {
           path: "task",
           element: (
