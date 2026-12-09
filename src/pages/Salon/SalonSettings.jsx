@@ -1,0 +1,134 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Settings, Plus, ShieldCheck } from "lucide-react";
+import PageHeader, { Pill } from "@/components/crm/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { confirmDialog } from "@/components/ui/app-dialogs";
+import { CredentialsDialog } from "./Staff";
+import { api, Field, NativeSelect, refreshSalonMe, LevelRoute } from "./salonShared";
+
+const errMsg = (e, f = "Something went wrong") => e?.response?.data?.message || f;
+
+/* Super Admin only: salon details, opening hours, GST, bill numbering, and the salon Admin logins. */
+const SettingsPage = () => {
+  const [s, setS] = useState(null);
+  const [admins, setAdmins] = useState([]);
+  const [adding, setAdding] = useState(null);
+  const [creds, setCreds] = useState(null);
+  const loadAdmins = useCallback(() => api.get("/admins").then((d) => setAdmins(d.admins || [])).catch((e) => toast.error(errMsg(e))), []);
+  useEffect(() => {
+    api.get("/me").then((d) => setS(d.settings)).catch((e) => toast.error(errMsg(e)));
+    loadAdmins();
+  }, [loadAdmins]);
+
+  const save = async () => {
+    try {
+      const d = await api.put("/settings", s);
+      setS(d.settings);
+      refreshSalonMe();
+      toast.success("Settings saved");
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  const addAdmin = async () => {
+    try {
+      const d = await api.post("/admins", adding);
+      setAdding(null);
+      setCreds(d);
+      loadAdmins();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  const act = async (a, action) => {
+    if (action === "disable" && !(await confirmDialog(`Switch off ${a.fullname}'s login? They won't be able to sign in.`))) return;
+    if (action === "reset" && !(await confirmDialog({ title: "Reset password", description: `Give ${a.fullname} a new temporary password?`, confirmText: "Reset", destructive: false }))) return;
+    try {
+      const d = await api.post(`/admins/${a._id}/${action}`);
+      if (d.temporaryPassword) setCreds(d);
+      else toast.success("Done");
+      loadAdmins();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+
+  if (!s) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  const set = (k, v) => setS({ ...s, [k]: v });
+  return (
+    <div className="space-y-4 p-4 md:p-6">
+      <PageHeader icon={Settings} title="Salon settings" subtitle="Only the Super Admin can change these." back="/" />
+      <Card>
+        <CardContent className="grid gap-3 p-4 md:grid-cols-2">
+          <Field label="Salon name (on bills)"><Input value={s.salonName} onChange={(e) => set("salonName", e.target.value)} /></Field>
+          <Field label="Phone (on bills)"><Input value={s.phone} onChange={(e) => set("phone", e.target.value)} /></Field>
+          <Field label="Address (on bills)" className="md:col-span-2"><Input value={s.address} onChange={(e) => set("address", e.target.value)} /></Field>
+          <Field label="Opens"><Input type="time" value={s.openTime} onChange={(e) => set("openTime", e.target.value)} /></Field>
+          <Field label="Closes"><Input type="time" value={s.closeTime} onChange={(e) => set("closeTime", e.target.value)} /></Field>
+          <Field label="GST on bills (%)"><NativeSelect value={String(s.taxPercent)} onChange={(v) => set("taxPercent", Number(v))}>{[0, 5, 12, 18].map((t) => <option key={t} value={t}>{t === 0 ? "No GST" : `${t}%`}</option>)}</NativeSelect></Field>
+          <Field label="GSTIN"><Input value={s.gstin} onChange={(e) => set("gstin", e.target.value.toUpperCase())} /></Field>
+          <Field label="Bill number prefix"><Input value={s.billPrefix} onChange={(e) => set("billPrefix", e.target.value)} /></Field>
+          <Field label="Line at the bottom of bills"><Input value={s.billFooter} onChange={(e) => set("billFooter", e.target.value)} /></Field>
+          <div className="flex justify-end md:col-span-2"><Button onClick={save}>Save settings</Button></div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="flex items-center justify-between border-b border-border p-3">
+            <div>
+              <p className="flex items-center gap-2 font-medium"><ShieldCheck className="h-4 w-4 text-brand" /> Admins</p>
+              <p className="text-xs text-muted-foreground">Admins run the day: bookings, customers, staff and billing. They can’t see revenue or reports, delete records, change prices or settings, or see staff pay.</p>
+            </div>
+            <Button size="sm" onClick={() => setAdding({ fullname: "", username: "", email: "", phone: "" })}><Plus className="mr-1 h-4 w-4" /> Add admin</Button>
+          </div>
+          {admins.map((a) => (
+            <div key={a._id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3 text-sm last:border-0">
+              <div>
+                <p className="font-medium">{a.fullname} {a.isMe && <span className="text-xs text-muted-foreground">(you)</span>}</p>
+                <p className="text-xs text-muted-foreground">{a.username || a.email}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Pill className={a.level === "Super Admin" ? "bg-brand/15" : "bg-muted"}>{a.level}</Pill>
+                {a.isActive === false && <Pill className="bg-gray-100 text-gray-600">Off</Pill>}
+                {a.level === "Admin" && (
+                  <>
+                    <Button size="sm" variant="ghost" onClick={() => act(a, "reset")}>Reset password</Button>
+                    <Button size="sm" variant="ghost" onClick={() => act(a, a.isActive === false ? "enable" : "disable")}>{a.isActive === false ? "Switch on" : "Switch off"}</Button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Dialog open={!!adding} onOpenChange={(o) => !o && setAdding(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Add an admin</DialogTitle><DialogDescription>They’ll sign in with the username or email and pick their own password the first time.</DialogDescription></DialogHeader>
+          {adding && (
+            <div className="grid gap-3">
+              <Field label="Name"><Input value={adding.fullname} onChange={(e) => setAdding({ ...adding, fullname: e.target.value })} /></Field>
+              <Field label="Username"><Input value={adding.username} onChange={(e) => setAdding({ ...adding, username: e.target.value.toLowerCase() })} /></Field>
+              <Field label="Email (optional)"><Input value={adding.email} onChange={(e) => setAdding({ ...adding, email: e.target.value })} /></Field>
+              <Field label="Phone (optional)"><Input value={adding.phone} inputMode="tel" onChange={(e) => setAdding({ ...adding, phone: e.target.value })} /></Field>
+              <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setAdding(null)}>Cancel</Button><Button onClick={addAdmin}>Create login</Button></div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+      <CredentialsDialog creds={creds} onClose={() => setCreds(null)} />
+    </div>
+  );
+};
+
+const SalonSettings = () => (
+  <LevelRoute allow={["super"]} text="Settings are only for the Super Admin.">
+    <SettingsPage />
+  </LevelRoute>
+);
+export default SalonSettings;
