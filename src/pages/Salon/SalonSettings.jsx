@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Settings, Plus, ShieldCheck } from "lucide-react";
+import { Settings, Plus, ShieldCheck, MapPin, LocateFixed } from "lucide-react";
 import PageHeader, { Pill } from "@/components/crm/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,6 +24,23 @@ const SettingsPage = () => {
     loadAdmins();
   }, [loadAdmins]);
 
+  const [locating, setLocating] = useState(false);
+  const useHere = () => {
+    if (!navigator.geolocation) return toast.error("This browser can’t share its location");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocating(false);
+        setS((x) => ({ ...x, geoLat: Number(p.coords.latitude.toFixed(6)), geoLng: Number(p.coords.longitude.toFixed(6)) }));
+        toast.success(`Location found (accurate to about ${Math.round(p.coords.accuracy)} m). Tap Save settings.`);
+      },
+      (err) => {
+        setLocating(false);
+        toast.error(err.code === 1 ? "Location is blocked for this site. Allow it in the browser settings." : "Couldn’t get the location. Try again near a window.");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  };
   const save = async () => {
     try {
       const d = await api.put("/settings", s);
@@ -73,6 +90,28 @@ const SettingsPage = () => {
           <Field label="GSTIN"><Input value={s.gstin} onChange={(e) => set("gstin", e.target.value.toUpperCase())} /></Field>
           <Field label="Bill number prefix"><Input value={s.billPrefix} onChange={(e) => set("billPrefix", e.target.value)} /></Field>
           <Field label="Line at the bottom of bills"><Input value={s.billFooter} onChange={(e) => set("billFooter", e.target.value)} /></Field>
+          <div className="flex justify-end md:col-span-2"><Button onClick={save}>Save settings</Button></div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="grid gap-3 p-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <p className="flex items-center gap-2 font-medium"><MapPin className="h-4 w-4 text-brand" /> Attendance location</p>
+            <p className="text-xs text-muted-foreground">Staff punch in with a selfie. Punches further than this from the salon are flagged and you get an alert. Stand inside the salon and tap the button to set it.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 md:col-span-2">
+            <Button type="button" variant="outline" disabled={locating} onClick={useHere}><LocateFixed className="mr-1 h-4 w-4" /> {locating ? "Finding you…" : "Use this phone’s location"}</Button>
+            {Number.isFinite(s.geoLat) && s.geoLat !== null ? (
+              <>
+                <a className="text-sm text-brand underline" href={`https://www.google.com/maps?q=${s.geoLat},${s.geoLng}`} target="_blank" rel="noreferrer">Check on map</a>
+                <span className="text-xs text-muted-foreground">{Number(s.geoLat).toFixed(5)}, {Number(s.geoLng).toFixed(5)}</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setS({ ...s, geoLat: null, geoLng: null })}>Clear</Button>
+              </>
+            ) : <span className="text-sm text-amber-700">Not set yet: punches can’t be checked against the salon.</span>}
+          </div>
+          <Field label="Allowed distance (metres)"><Input type="number" min="30" max="2000" value={s.geoRadius ?? 100} onChange={(e) => set("geoRadius", e.target.value)} /></Field>
+          <Field label="Late after opening by (minutes)"><Input type="number" min="0" max="120" value={s.graceMinutes ?? 15} onChange={(e) => set("graceMinutes", e.target.value)} /></Field>
           <div className="flex justify-end md:col-span-2"><Button onClick={save}>Save settings</Button></div>
         </CardContent>
       </Card>
