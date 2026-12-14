@@ -2,7 +2,7 @@
    - Pages (navigations): network first, so a deploy shows at once; the last copy is used only when offline.
    - /assets/* (hashed file names, never change): cache first.
    - API calls and other sites: never touched. */
-const CACHE = "crm-v1";
+const CACHE = "crm-v2"; // bumped: drops any page HTML that was cached under an /assets/ name
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
@@ -34,7 +34,8 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok) {
+            // After a deploy an old file name gets the HTML page back (200); never cache that as an asset
+            if (res.ok && !(res.headers.get("content-type") || "").includes("text/html")) {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(req, copy));
             }

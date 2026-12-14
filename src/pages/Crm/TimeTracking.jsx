@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Timer, Play, Square, Trash2, Plus } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Papa from "papaparse";
+import { Timer, Play, Square, Trash2, Plus, Download, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import CrmMemberRoute, { useIsAdmin } from "@/components/crm/CrmMemberRoute";
 import PageHeader, { Stat } from "@/components/crm/PageHeader";
@@ -22,13 +23,23 @@ const readTimer = () => {
     return null;
   }
 };
+const ALL = "all";
+const ymd = (d) => toDateInput(d);
+// Quick ranges for the list
+const PRESETS = [
+  { label: "This week", range: () => { const n = new Date(); const s = new Date(n); s.setDate(n.getDate() - ((n.getDay() + 6) % 7)); return [ymd(s), ymd(n)]; } },
+  { label: "This month", range: () => { const n = new Date(); return [ymd(new Date(n.getFullYear(), n.getMonth(), 1)), ymd(n)]; } },
+  { label: "Last month", range: () => { const n = new Date(); return [ymd(new Date(n.getFullYear(), n.getMonth() - 1, 1)), ymd(new Date(n.getFullYear(), n.getMonth(), 0))]; } },
+];
 const hm = (min) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
 
 const TimeTracking = () => {
   const isAdmin = useIsAdmin();
   const [opts, setOpts] = useState({ clients: [], projects: [] });
   const [entries, setEntries] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [person, setPerson] = useState(ALL);
+  const [clientF, setClientF] = useState(ALL);
+  const [q, setQ] = useState("");
   const [from, setFrom] = useState(toDateInput(new Date(Date.now() - 6 * 86400000)));
   const [to, setTo] = useState(toDateInput(new Date()));
   const [entry, setEntry] = useState({ clientId: "", projectId: "", date: toDateInput(new Date()), hours: "", description: "", billable: true });
@@ -38,7 +49,6 @@ const TimeTracking = () => {
     try {
       const res = await axiosInstance.get("/v1/time", { params: { from, to } });
       setEntries(res.data.entries || []);
-      setTotal(res.data.totalMinutes || 0);
     } catch (err) {
       toast.error(errMsg(err, "Could not load time"));
     }
@@ -93,7 +103,39 @@ const TimeTracking = () => {
     await axiosInstance.delete(`/v1/time/${e._id}`).catch((err) => toast.error(errMsg(err)));
     load();
   };
-  const byClient = Object.entries(entries.reduce((m, e) => ({ ...m, [e.clientName || "—"]: (m[e.clientName || "—"] || 0) + e.minutes }), {})).sort((a, b) => b[1] - a[1]);
+  // People and clients that appear in the loaded range, for the filter dropdowns
+  const people = useMemo(() => [...new Map(entries.map((e) => [String(e.userId), e.userName || "—"])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [entries]);
+  const clientsInRange = useMemo(() => [...new Map(entries.map((e) => [String(e.clientId || e.clientName || "none"), e.clientName || "—"])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [entries]);
+  const projectName = (id) => (id ? opts.projects.find((p) => String(p._id) === String(id))?.name || "" : "");
+  const shown = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return entries.filter((e) => (person === ALL || String(e.userId) === person) && (clientF === ALL || String(e.clientId || e.clientName || "none") === clientF) && (!term || [e.description, e.clientName, e.userName].join(" ").toLowerCase().includes(term)));
+  }, [entries, person, clientF, q]);
+  const total = shown.reduce((s, e) => s + e.minutes, 0);
+  const billableMin = shown.filter((e) => e.billable).reduce((s, e) => s + e.minutes, 0);
+  const filtered = person !== ALL || clientF !== ALL || q.trim();
+  const download = () => {
+    if (!shown.length) return toast.error("Nothing to download in this range");
+    const rows = shown.map((e) => ({
+      Date: toDateInput(new Date(e.date)),
+      ...(isAdmin && { Person: e.userName }),
+      Client: e.clientName,
+      Project: projectName(e.projectId),
+      Description: e.description,
+      Hours: Math.round((e.minutes / 60) * 100) / 100,
+      Type: e.billable ? "Client work" : "Internal",
+    }));
+    rows.push({ Date: "Total", ...(isAdmin && { Person: "" }), Client: "", Project: "", Description: `${shown.length} entries`, Hours: Math.round((total / 60) * 100) / 100, Type: "" });
+    // BOM so Excel reads names with accents / ₹ correctly
+    const blob = new Blob(["\ufeff" + Papa.unparse(rows)], { type: "text/csv;charset=utf-8" });
+    const name = [person !== ALL && people.find(([id]) => id === person)?.[1], clientF !== ALL && clientsInRange.find(([id]) => id === clientF)?.[1]].filter(Boolean).join("-");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `time-${from}-to-${to}${name ? `-${name.replace(/[^\w-]+/g, "_")}` : ""}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const byClient = Object.entries(shown.reduce((m, e) => ({ ...m, [e.clientName || "—"]: (m[e.clientName || "—"] || 0) + e.minutes }), {})).sort((a, b) => b[1] - a[1]);
   const running = timer ? (Date.now() - timer.startedAt) / 60000 : 0;
   const timerClient = timer && (opts.clients.find((c) => String(c._id) === String(timer.clientId))?.brandName || opts.projects.find((p) => String(p._id) === String(timer.projectId))?.name);
 
@@ -134,9 +176,22 @@ const TimeTracking = () => {
         <div className="flex flex-wrap items-end gap-2">
           <div className="grid gap-1"><span className="text-xs text-muted-foreground">From</span><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div className="grid gap-1"><span className="text-xs text-muted-foreground">To</span><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          {PRESETS.map((p) => { const [a, b] = p.range(); return <Button key={p.label} size="sm" variant={from === a && to === b ? "default" : "outline"} onClick={() => { setFrom(a); setTo(b); }}>{p.label}</Button>; })}
+          <Button variant="outline" className="ml-auto" onClick={download}><Download className="h-4 w-4 mr-1" /> Download for Excel</Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Select value={person} onValueChange={setPerson}><SelectTrigger className="w-44"><SelectValue placeholder="Person" /></SelectTrigger><SelectContent><SelectItem value={ALL}>Everyone</SelectItem>{people.map(([id, n]) => <SelectItem key={id} value={id}>{n}</SelectItem>)}</SelectContent></Select>
+          )}
+          <Select value={clientF} onValueChange={setClientF}><SelectTrigger className="w-48"><SelectValue placeholder="Client" /></SelectTrigger><SelectContent><SelectItem value={ALL}>All clients</SelectItem>{clientsInRange.map(([id, n]) => <SelectItem key={id} value={id}>{n}</SelectItem>)}</SelectContent></Select>
+          <div className="relative w-full sm:w-56">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input className="pl-8" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search description" />
+          </div>
+          {filtered && <Button size="sm" variant="ghost" onClick={() => { setPerson(ALL); setClientF(ALL); setQ(""); }}><X className="h-4 w-4 mr-1" /> Clear filters</Button>}
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Stat label="Total" value={hm(total)} sub={`${entries.length} entries`} />
+          <Stat label={filtered ? "Total (filtered)" : "Total"} value={hm(total)} sub={`${shown.length} entries · ${hm(billableMin)} client work`} />
           {byClient.slice(0, 3).map(([c, m]) => <Stat key={c} label={c} value={hm(m)} />)}
         </div>
         <Card>
@@ -144,8 +199,8 @@ const TimeTracking = () => {
             <Table>
               <TableHeader><TableRow><TableHead>Date</TableHead>{isAdmin && <TableHead>Person</TableHead>}<TableHead>Client</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Time</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
-                {entries.length === 0 && <TableRow><TableCell colSpan={6} className="text-center py-10 text-muted-foreground">No time logged in this range.</TableCell></TableRow>}
-                {entries.map((e) => (
+                {shown.length === 0 && <TableRow><TableCell colSpan={6} className="text-center py-10 text-muted-foreground">{entries.length ? "Nothing matches these filters." : "No time logged in this range."}</TableCell></TableRow>}
+                {shown.map((e) => (
                   <TableRow key={e._id}>
                     <TableCell className="whitespace-nowrap text-sm">{new Date(e.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", weekday: "short" })}</TableCell>
                     {isAdmin && <TableCell className="text-sm">{e.userName}</TableCell>}
