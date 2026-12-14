@@ -56,6 +56,8 @@ const ContentCalendar = lazy(() => import("./pages/Crm/ContentCalendar"));
 const PortalAccess = lazy(() => import("./pages/Crm/PortalAccess"));
 const TimeTracking = lazy(() => import("./pages/Crm/TimeTracking"));
 const Profitability = lazy(() => import("./pages/Crm/Profitability"));
+const ActiveClients = lazy(() => import("./pages/Crm/ActiveClients"));
+const ContentTracker = lazy(() => import("./pages/Crm/ContentTracker"));
 const Integrations = lazy(() => import("./pages/Crm/Integrations"));
 const PublicLeadForm = lazy(() => import("./pages/Public/PublicLeadForm"));
 const PublicProposal = lazy(() => import("./pages/Public/PublicProposal"));
@@ -233,6 +235,8 @@ function App() {
         { path: "crm/invoices", element: <Invoices /> },
         { path: "crm/retainers", element: <Retainers /> },
         { path: "crm/content", element: <ContentCalendar /> },
+        { path: "crm/active-clients", element: <ActiveClients /> },
+        { path: "crm/content-tracker", element: <ContentTracker /> },
         { path: "crm/influencers", element: <InfluencersRoute><Influencers /></InfluencersRoute> },
         { path: "crm/influencers/:id", element: <InfluencersRoute><InfluencerDetail /></InfluencersRoute> },
         { path: "crm/campaigns", element: <InfluencersRoute><Campaigns /></InfluencersRoute> },
