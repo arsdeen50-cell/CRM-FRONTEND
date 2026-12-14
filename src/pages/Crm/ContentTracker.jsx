@@ -172,20 +172,22 @@ const ContentTracker = () => {
                   return (
                     <div key={r.type} className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="w-24 truncate text-sm font-medium" title={r.type}>{r.type}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium" title={r.type}>{r.type}</span>
                         <Button size="icon" variant="outline" className="h-9 w-9 shrink-0" disabled={r.done <= 0} onClick={() => bump(c, r.type, -1)} title="One less"><Minus className="h-4 w-4" /></Button>
-                        <span className="w-8 text-center text-lg font-semibold tabular-nums">{r.done}</span>
+                        <span className="w-8 shrink-0 text-center text-lg font-semibold tabular-nums">{r.done}</span>
                         <Button size="icon" className="h-9 w-9 shrink-0" onClick={() => bump(c, r.type, 1)} title="One more done"><Plus className="h-4 w-4" /></Button>
-                        <span className="text-sm text-muted-foreground">of</span>
+                        <span className="shrink-0 text-sm text-muted-foreground">of</span>
                         {isAdmin ? (
-                          <Input key={`${c._id}-${r.type}-${r.promised}`} type="number" min="0" max="999" defaultValue={r.promised} onBlur={(e) => setNumber(c, r.type, "promised", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="h-9 w-16 px-2 text-center" title="Promised this month" />
+                          <Input key={`${c._id}-${r.type}-${r.promised}`} type="number" min="0" max="999" defaultValue={r.promised} onBlur={(e) => setNumber(c, r.type, "promised", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="h-9 w-14 shrink-0 px-1 text-center" title="Promised this month" />
                         ) : (
-                          <span className="text-sm font-medium">{r.promised}</span>
+                          <span className="w-8 shrink-0 text-sm font-medium">{r.promised}</span>
                         )}
-                        <span className={`ml-auto whitespace-nowrap text-xs ${left ? "text-muted-foreground" : "text-green-700"}`}>{left ? `${left} left` : r.promised ? "Done" : ""}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${pct >= 100 ? "bg-green-600" : "bg-brand"}`} style={{ width: `${pct}%` }} /></div>
+                        <span className={`whitespace-nowrap text-xs ${left ? "text-muted-foreground" : "text-green-700"}`}>{left ? `${left} left` : r.promised ? "Done" : ""}</span>
                         {isAdmin && <button type="button" className="text-muted-foreground/60 hover:text-red-600" title={`Stop tracking ${r.type} this month`} onClick={() => removeType(c, r.type)}><X className="h-3.5 w-3.5" /></button>}
                       </div>
-                      <div className="h-1 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${pct >= 100 ? "bg-green-600" : "bg-brand"}`} style={{ width: `${pct}%` }} /></div>
                     </div>
                   );
                 })}
