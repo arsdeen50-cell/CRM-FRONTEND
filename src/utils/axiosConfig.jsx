@@ -3,6 +3,7 @@ import  store  from '@/redux/store';
 import { logout, setUser } from '@/redux/authSlice';
 import { toast } from 'sonner';
 import { backend_url } from '@/constants';
+import { SALON } from '@/constants/brand';
 
 const axiosInstance = axios.create({
   baseURL: backend_url,
@@ -28,7 +29,7 @@ export const deviceId = () => {
 // Request interceptor
 axiosInstance.interceptors.request.use(
   (config) => {
-    const id = deviceId();
+    const id = SALON ? deviceId() : '';
     if (id) config.headers['X-Device-Id'] = id;
     const token = localStorage.getItem('token');
     if (token) {
