@@ -83,6 +83,8 @@ const SalonBilling = lazy(() => import("./pages/Salon/Billing"));
 const SalonBill = lazy(() => import("./pages/Salon/Billing").then((m) => ({ default: m.BillPage })));
 const SalonReports = lazy(() => import("./pages/Salon/SalonReports"));
 const SalonSettings = lazy(() => import("./pages/Salon/SalonSettings"));
+const SalonAttendance = lazy(() => import("./pages/Salon/Attendance"));
+const SalonSecurity = lazy(() => import("./pages/Salon/Security"));
 
 const PrivateRoute = ({ children }) => {
   const { user } = useSelector((state) => state.auth);
@@ -173,6 +175,8 @@ function App() {
               { path: "salon/bills/:id", element: <SalonBill /> },
               { path: "salon/reports", element: <SalonReports /> },
               { path: "salon/settings", element: <SalonSettings /> },
+              { path: "salon/attendance", element: <SalonAttendance /> },
+              { path: "salon/security", element: <SalonSecurity /> },
             ]
           : []),
         {

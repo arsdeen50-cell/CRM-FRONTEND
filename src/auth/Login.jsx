@@ -65,7 +65,9 @@ const submitHandler = async (e) => {
       toast.success(res.data.message);
     }
   } catch (error) {
-    toast.error(error.response?.data?.message || "Login failed");
+    const code = error.response?.data?.code;
+    // Salon copies: a new phone waits for the owner's approval - keep the message up long enough to read
+    toast.error(error.response?.data?.message || "Login failed", code === "DEVICE_PENDING" || code === "DEVICE_BLOCKED" ? { duration: 15000 } : undefined);
   } finally {
     setLoading(false);
   }

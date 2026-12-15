@@ -123,6 +123,7 @@ export const SALON_NAV_GROUPS = [
     show: (c) => c.level === "super",
     items: [
       { label: "Reports", to: "/salon/reports", icon: BarChart3 },
+      { label: "Security", to: "/salon/security", icon: ShieldCheck },
       { label: "Salon settings", to: "/salon/settings", icon: Settings },
       { label: "Audit log", to: "/crm/audit-log", icon: History },
     ],
@@ -132,7 +133,7 @@ export const SALON_NAV_GROUPS = [
     title: "Me",
     items: [
       { label: "My profile", to: (u) => `/hr/people/${u?._id}`, icon: UserCircle },
-      { label: "Attendance", to: "/hr/attendance", icon: CalendarCheck },
+      { label: "Attendance", to: "/salon/attendance", icon: CalendarCheck },
       { label: "Leave", to: "/leave", icon: CalendarDays },
     ],
   },
