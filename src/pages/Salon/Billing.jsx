@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Receipt, Plus, Printer, Ban, MessageCircle, IndianRupee } from "lucide-react";
+import { Receipt, Plus, Printer, Ban, MessageCircle, IndianRupee, QrCode, CheckCircle2 } from "lucide-react";
 import PageHeader, { Pill } from "@/components/crm/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { promptDialog } from "@/components/ui/app-dialogs";
 import BillDialog from "./BillDialog";
+import { upiQr, upiPayee, printInvoice } from "./upiInvoice";
 import { api, useLevel, useSalonMe, Field, NativeSelect, rupees, timeOf, dayKey, shiftDay, STATUS_CLS, PAYMENT_METHODS, LevelRoute } from "./salonShared";
 
 const errMsg = (e, f = "Something went wrong") => e?.response?.data?.message || f;
@@ -78,10 +79,22 @@ const BillView = () => {
   const level = useLevel();
   const [data, setData] = useState(null);
   const [pay, setPay] = useState(null);
+  const [upi, setUpi] = useState(null); // "UPI received" confirmation: { ref }
+  const [qr, setQr] = useState("");
+  const [saving, setSaving] = useState(false);
   const load = useCallback(() => api.get(`/bills/${id}`).then(setData).catch((e) => toast.error(errMsg(e))), [id]);
   useEffect(() => {
     load();
   }, [load]);
+  const qrDue = data && data.bill.status !== "Void" && data.settings.upiId ? Math.max(Math.round((data.bill.total - data.bill.paid) * 100) / 100, 0) : 0;
+  useEffect(() => {
+    if (!qrDue) return setQr("");
+    let live = true;
+    upiQr(data.settings, qrDue, data.bill.billNo).then((u) => live && setQr(u)).catch(() => live && setQr(""));
+    return () => {
+      live = false;
+    };
+  }, [qrDue, data]);
   if (!data) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   const { bill, settings } = data;
   const due = Math.max(bill.total - bill.paid, 0);
@@ -96,6 +109,20 @@ const BillView = () => {
       toast.error(errMsg(e));
     }
   };
+  const upiReceived = async () => {
+    setSaving(true);
+    try {
+      await api.post(`/bills/${id}/payment`, { method: "UPI", amount: due, ref: upi.ref });
+      toast.success(`${rupees(due)} by UPI recorded. ${bill.billNo} is paid.`);
+      setUpi(null);
+      load();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const print = () => printInvoice(bill, settings).catch(() => toast.error("Couldn’t open the print view"));
   const voidIt = async () => {
     const reason = await promptDialog({ title: "Void this bill?", description: "It stays on record but stops counting in revenue. Why is it being voided?", placeholder: "Reason", confirmText: "Void bill", destructive: true });
     if (reason === null) return;
@@ -114,6 +141,7 @@ const BillView = () => {
     ...(bill.tax ? [`GST: ${rupees(bill.tax)}`] : []),
     `Total: ${rupees(bill.total)}`,
     due > 0 ? `Due: ${rupees(due)}` : "Paid in full. Thank you!",
+    ...(due > 0 && settings.upiId ? [`Pay by UPI to ${settings.upiId} (${upiPayee(settings)})`] : []),
   ].join("\n");
   const waPhone = String(bill.customerPhone || "").replace(/\D/g, "");
   const waNumber = waPhone.length === 10 ? `91${waPhone}` : waPhone;
@@ -125,10 +153,22 @@ const BillView = () => {
         <div className="flex flex-wrap gap-2">
           {due > 0 && bill.status !== "Void" && <Button onClick={() => setPay({ method: "Cash", amount: due })}><IndianRupee className="mr-1 h-4 w-4" /> Record payment</Button>}
           {waNumber && <Button variant="outline" asChild><a href={`https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-1 h-4 w-4" /> WhatsApp</a></Button>}
-          <Button variant="outline" onClick={() => window.print()}><Printer className="mr-1 h-4 w-4" /> Print</Button>
+          <Button variant="outline" onClick={print}><Printer className="mr-1 h-4 w-4" /> Print invoice</Button>
           {level === "super" && bill.status !== "Void" && <Button variant="ghost" className="text-red-600" onClick={voidIt}><Ban className="mr-1 h-4 w-4" /> Void</Button>}
         </div>
       </div>
+      {qr && (
+        <Card className="mx-auto max-w-md border-brand/40 print:hidden">
+          <CardContent className="flex flex-col items-center gap-2 p-5 text-center">
+            <p className="flex items-center gap-2 font-medium"><QrCode className="h-4 w-4 text-brand" /> Customer scans to pay</p>
+            <img src={qr} alt={`UPI QR for ${rupees(due)}`} className="h-56 w-56 rounded-md border border-border bg-white p-1" />
+            <p className="text-2xl font-semibold">{rupees(due)}</p>
+            <p className="text-xs text-muted-foreground">to {upiPayee(settings)} · {settings.upiId}</p>
+            <Button className="mt-1 w-full" onClick={() => setUpi({ ref: "" })}><CheckCircle2 className="mr-1 h-4 w-4" /> UPI received, mark paid</Button>
+            <p className="text-xs text-muted-foreground">Only tap this once the money shows on the salon’s phone or speaker. A customer’s screen alone isn’t proof.</p>
+          </CardContent>
+        </Card>
+      )}
       <Card className="mx-auto max-w-md print:border-0 print:shadow-none">
         <CardContent className="space-y-3 p-5 text-sm">
           <div className="text-center">
@@ -155,7 +195,7 @@ const BillView = () => {
             {bill.discount > 0 && <div className="flex justify-between"><span>Discount</span><span>- {rupees(bill.discount)}</span></div>}
             {bill.tax > 0 && <><div className="flex justify-between"><span>CGST ({bill.taxPercent / 2}%)</span><span>{rupees(bill.tax / 2)}</span></div><div className="flex justify-between"><span>SGST ({bill.taxPercent / 2}%)</span><span>{rupees(bill.tax / 2)}</span></div></>}
             <div className="flex justify-between text-base font-semibold"><span>Total</span><span>{rupees(bill.total)}</span></div>
-            {bill.payments.map((p, k) => <div key={k} className="flex justify-between text-xs text-muted-foreground"><span>Paid by {p.method} · {dateOnly(p.at)}</span><span>{rupees(p.amount)}</span></div>)}
+            {bill.payments.map((p, k) => <div key={k} className="flex justify-between text-xs text-muted-foreground"><span>Paid by {p.method} · {dateOnly(p.at)}{p.ref ? ` · Ref ${p.ref}` : ""}{p.by ? ` · ${p.by}` : ""}</span><span>{rupees(p.amount)}</span></div>)}
             {due > 0 && bill.status !== "Void" && <div className="flex justify-between font-medium text-red-600"><span>Balance due</span><span>{rupees(due)}</span></div>}
           </div>
           {bill.notes && <p className="text-xs text-muted-foreground">{bill.notes}</p>}
@@ -163,6 +203,17 @@ const BillView = () => {
           <p className="text-center print:hidden"><Pill className={STATUS_CLS[bill.status]}>{bill.status}</Pill></p>
         </CardContent>
       </Card>
+      <Dialog open={!!upi} onOpenChange={(o) => !o && setUpi(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>{rupees(due)} received by UPI?</DialogTitle><DialogDescription>Check the salon’s phone, bank app or speaker first. This marks {bill.billNo} as paid.</DialogDescription></DialogHeader>
+          {upi && (
+            <div className="grid gap-3">
+              <Field label="UPI reference (optional)"><Input value={upi.ref} maxLength={40} onChange={(e) => setUpi({ ref: e.target.value })} placeholder="e.g. last 4–6 digits of the UTR" /></Field>
+              <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setUpi(null)}>Not yet</Button><Button disabled={saving} onClick={upiReceived}>Yes, mark paid</Button></div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!pay} onOpenChange={(o) => !o && setPay(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Record a payment</DialogTitle><DialogDescription>{rupees(due)} is due on {bill.billNo}.</DialogDescription></DialogHeader>

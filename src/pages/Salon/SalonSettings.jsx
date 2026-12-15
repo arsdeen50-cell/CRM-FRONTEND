@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Settings, Plus, ShieldCheck, MapPin, LocateFixed } from "lucide-react";
+import { Settings, Plus, ShieldCheck, MapPin, LocateFixed, QrCode } from "lucide-react";
 import PageHeader, { Pill } from "@/components/crm/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -90,6 +90,12 @@ const SettingsPage = () => {
           <Field label="GSTIN"><Input value={s.gstin} onChange={(e) => set("gstin", e.target.value.toUpperCase())} /></Field>
           <Field label="Bill number prefix"><Input value={s.billPrefix} onChange={(e) => set("billPrefix", e.target.value)} /></Field>
           <Field label="Line at the bottom of bills"><Input value={s.billFooter} onChange={(e) => set("billFooter", e.target.value)} /></Field>
+          <div className="mt-2 md:col-span-2">
+            <p className="flex items-center gap-2 font-medium"><QrCode className="h-4 w-4 text-brand" /> UPI payments</p>
+            <p className="text-xs text-muted-foreground">Each bill shows a QR with its exact amount, for any UPI app. Money goes straight to this UPI ID. The CRM can’t see it arrive, so staff mark the bill paid once the phone or speaker confirms it.</p>
+          </div>
+          <Field label="UPI ID"><Input value={s.upiId || ""} onChange={(e) => set("upiId", e.target.value.trim())} placeholder="e.g. yourname@okhdfcbank" autoCapitalize="none" spellCheck={false} /></Field>
+          <Field label="Name customers see when paying"><Input value={s.upiName || ""} maxLength={50} onChange={(e) => set("upiName", e.target.value)} placeholder={s.salonName || "Salon name"} /></Field>
           <div className="flex justify-end md:col-span-2"><Button onClick={save}>Save settings</Button></div>
         </CardContent>
       </Card>
