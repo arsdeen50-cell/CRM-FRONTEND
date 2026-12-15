@@ -3,6 +3,11 @@
      VITE_BRAND_LOGO=/brand/logo.png           wide logo (any background - it sits on a white chip)
      VITE_BRAND_MARK=/brand/mark.png           square mark for the collapsed sidebar and the browser tab
      VITE_BRAND_COLOR=#ff785a                  accent colour (buttons, links, active menu item)
+     VITE_BRAND_BUTTONS=true                   main buttons in the brand colour too (default: near-black)
+     VITE_BRAND_PANEL=#00888c                  login page panel colour (default: near-black)
+     VITE_BRAND_ACCENT=#fcc424                 second colour: icons on the login panel
+     VITE_BRAND_LOGO_DARK=/brand/logo-white.png  logo version for the coloured login panel (no white chip)
+     VITE_BRAND_LOGO_SIZE=large                bigger sidebar logo, for logos that are tall for their width
      VITE_BRAND_TAGLINE="..."                  headline on the login page
      VITE_BRAND_POINTS="One|Two|Three"         three short lines under it
      VITE_HIDE_PAGES=/crm/content,/crm/portal  menu items to hide for this client
@@ -15,6 +20,11 @@ export const BRAND = {
   logo: env.VITE_BRAND_LOGO || "",
   mark: env.VITE_BRAND_MARK || "",
   color: env.VITE_BRAND_COLOR || "",
+  buttons: env.VITE_BRAND_BUTTONS === "true",
+  panel: env.VITE_BRAND_PANEL || "",
+  accent: env.VITE_BRAND_ACCENT || "",
+  logoDark: env.VITE_BRAND_LOGO_DARK || "",
+  logoLarge: env.VITE_BRAND_LOGO_SIZE === "large", // tall logos (e.g. a symbol above the name) need more height
   tagline: env.VITE_BRAND_TAGLINE || "",
   points: list(env.VITE_BRAND_POINTS, "|"),
   hiddenPages: list(env.VITE_HIDE_PAGES, ","),
@@ -42,9 +52,13 @@ export const applyBrand = () => {
   if (hsl) {
     const [h, s, l] = hsl;
     const style = document.createElement("style");
-    style.textContent = `:root{--brand:${h} ${s}% ${l}%;--brand-soft:${h} 100% 96%;--ring:${h} ${s}% ${l}%}.dark{--brand:${h} ${s}% ${Math.min(l + 6, 72)}%;--brand-soft:${h} 40% 16%;--ring:${h} ${s}% ${l}%}`;
+    const dl = Math.min(l + 6, 72);
+    const buttons = BRAND.buttons ? [`--primary:${h} ${s}% ${l}%;--primary-foreground:0 0% 100%;`, `--primary:${h} ${s}% ${dl}%;--primary-foreground:0 0% 100%;`] : ["", ""];
+    style.textContent = `:root{--brand:${h} ${s}% ${l}%;--brand-soft:${h} 100% 96%;--ring:${h} ${s}% ${l}%;${buttons[0]}}.dark{--brand:${h} ${s}% ${dl}%;--brand-soft:${h} 40% 16%;--ring:${h} ${s}% ${l}%;${buttons[1]}}`;
     document.head.appendChild(style);
   }
+  const themeColor = BRAND.panel || (BRAND.buttons && BRAND.color);
+  if (themeColor) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
   if (BRAND.mark) {
     document.querySelectorAll('link[rel="shortcut icon"]').forEach((el) => el.remove());
     const icon = Object.assign(document.createElement("link"), { rel: "icon", href: BRAND.mark });
