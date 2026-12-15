@@ -48,8 +48,8 @@ export const Sidebar = forwardRef(({ collapsed, onNavigate }, ref) => {
       <div className={cn("flex h-[60px] shrink-0 items-center gap-2 border-b border-border px-4", collapsed && "md:justify-center md:px-0")}>
         {BRAND.logo ? (
           // A client's own logo: the full logo when open, its square mark when the sidebar is collapsed
-          <span className="flex h-9 items-center rounded-md bg-white px-1.5">
-            <img src={collapsed && BRAND.mark ? BRAND.mark : BRAND.logo} alt={BRAND.name} className={cn("w-auto object-contain", collapsed ? "h-6 max-w-[40px]" : "h-7 max-w-[180px]")} />
+          <span className={cn("flex items-center rounded-md bg-white px-1.5", BRAND.logoLarge ? "h-12" : "h-9")}>
+            <img src={collapsed && BRAND.mark ? BRAND.mark : BRAND.logo} alt={BRAND.name} className={cn("w-auto object-contain", collapsed ? (BRAND.logoLarge ? "h-8 max-w-[40px]" : "h-6 max-w-[40px]") : BRAND.logoLarge ? "h-11 max-w-[190px]" : "h-7 max-w-[180px]")} />
           </span>
         ) : (
           <>
