@@ -20,7 +20,7 @@ const BillDialog = ({ open, appt, staff, services, settings, level, onClose, onS
     const items = appt
       ? (appt.services || []).map((s) => ({ serviceId: String(s.service || ""), name: s.name, price: s.price, qty: 1, staffId: String(appt.staff || "") }))
       : [{ serviceId: "", name: "", price: 0, qty: 1, staffId: String(staff[0]?._id || "") }];
-    setForm({ customerId: appt?.customer || "", customerName: appt?.customerName || "", customerPhone: appt?.customerPhone || "", items, discount: 0, method: "Cash", amount: "", notes: "" });
+    setForm({ customerId: appt?.customer || "", customerName: appt?.customerName || "", customerPhone: appt?.customerPhone || "", items, discount: 0, method: "Cash", amount: "", notes: "", scanQr: true });
     setQuery("");
   }, [open, appt, staff]);
 
@@ -43,7 +43,9 @@ const BillDialog = ({ open, appt, staff, services, settings, level, onClose, onS
   const taxPercent = Number(settings?.taxPercent) || 0;
   const tax = round2(((subtotal - discount) * taxPercent) / 100);
   const total = round2(subtotal - discount + tax);
-  const amount = form.amount === "" ? total : Number(form.amount) || 0;
+  // UPI with a salon UPI ID set: by default the bill is saved unpaid and opens on its QR; staff mark it paid when the money lands
+  const viaQr = form.method === "UPI" && !!settings?.upiId && form.scanQr;
+  const amount = viaQr ? 0 : form.amount === "" ? total : Number(form.amount) || 0;
 
   const save = async () => {
     const items = form.items.filter((it) => it.serviceId || it.name.trim());
@@ -129,8 +131,18 @@ const BillDialog = ({ open, appt, staff, services, settings, level, onClose, onS
               <Field label="Discount (₹)"><Input type="number" min="0" value={form.discount} onChange={(e) => set("discount", e.target.value)} /></Field>
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Paid by"><NativeSelect value={form.method} onChange={(v) => set("method", v)}>{PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}</NativeSelect></Field>
-                <Field label="Amount received"><Input type="number" min="0" value={form.amount === "" ? total : form.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
+                {viaQr ? (
+                  <Field label="Amount received"><div className="flex h-9 items-center text-sm text-muted-foreground">After the scan</div></Field>
+                ) : (
+                  <Field label="Amount received"><Input type="number" min="0" value={form.amount === "" ? total : form.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
+                )}
               </div>
+              {form.method === "UPI" && settings?.upiId && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5" checked={form.scanQr} onChange={(e) => set("scanQr", e.target.checked)} />
+                  <span>Show a QR for the customer to scan<span className="block text-xs text-muted-foreground">Untick if the UPI money has already come in.</span></span>
+                </label>
+              )}
               <Field label="Note on bill"><Input value={form.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
             </div>
             <div className="space-y-1 rounded-md bg-muted/50 p-3 text-sm">
@@ -138,12 +150,12 @@ const BillDialog = ({ open, appt, staff, services, settings, level, onClose, onS
               {discount > 0 && <div className="flex justify-between"><span>Discount</span><span>- {rupees(discount)}</span></div>}
               {taxPercent > 0 && <div className="flex justify-between"><span>GST ({taxPercent}%)</span><span>{rupees(tax)}</span></div>}
               <div className="flex justify-between border-t border-border pt-1 text-base font-semibold"><span>Total</span><span>{rupees(total)}</span></div>
-              <div className="flex justify-between text-muted-foreground"><span>Balance after this payment</span><span>{rupees(Math.max(total - amount, 0))}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>{viaQr ? "To pay by QR" : "Balance after this payment"}</span><span>{rupees(Math.max(total - amount, 0))}</span></div>
             </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={save}>Save bill</Button>
+            <Button onClick={save}>{viaQr ? "Save & show QR" : "Save bill"}</Button>
           </div>
         </div>
       </DialogContent>
