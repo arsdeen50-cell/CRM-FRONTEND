@@ -7,7 +7,8 @@ import logoLight from "@/assets/white.png";
 import logoDark from "@/assets/black.png";
 import { cn } from "@/utils/cn";
 import { visibleNav } from "@/constants/nav";
-import { BRAND } from "@/constants/brand";
+import { BRAND, SALON } from "@/constants/brand";
+import { useSalonMe } from "@/pages/Salon/salonShared";
 import { useAccess } from "@/components/crm/AccessRoute";
 
 const STORE = "crm.sidebar.closedGroups";
@@ -24,7 +25,8 @@ const readClosed = () => {
 export const Sidebar = forwardRef(({ collapsed, onNavigate }, ref) => {
   const { user } = useSelector((state) => state.auth);
   const access = useAccess();
-  const groups = visibleNav({ admin: access.isAdmin, sales: access.canSales, outreach: access.canOutreach, influencers: access.canInfluencers, teamLead: access.isTeamLead }, user);
+  const salonMe = useSalonMe(SALON && user?.role === "manager");
+  const groups = visibleNav({ admin: access.isAdmin, sales: access.canSales, outreach: access.canOutreach, influencers: access.canInfluencers, teamLead: access.isTeamLead, salonPerms: salonMe.perms }, user);
   const [closed, setClosed] = useState(readClosed);
   const toggle = (key) => {
     const next = closed.includes(key) ? closed.filter((k) => k !== key) : [...closed, key];

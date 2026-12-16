@@ -8,12 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { confirmDialog } from "@/components/ui/app-dialogs";
 import { CredentialsDialog } from "./Staff";
-import { api, Field, NativeSelect, refreshSalonMe, LevelRoute } from "./salonShared";
+import { api, Field, NativeSelect, refreshSalonMe, LevelRoute, useLevel } from "./salonShared";
 
 const errMsg = (e, f = "Something went wrong") => e?.response?.data?.message || f;
 
-/* Super Admin only: salon details, opening hours, GST, bill numbering, and the salon Admin logins. */
+/* Super Admin (or an Admin they allowed): salon details, opening hours, GST, bill numbering, UPI, location.
+   The Admins list stays Super Admin only. */
 const SettingsPage = () => {
+  const isSuper = useLevel() === "super";
   const [s, setS] = useState(null);
   const [admins, setAdmins] = useState([]);
   const [adding, setAdding] = useState(null);
@@ -21,8 +23,8 @@ const SettingsPage = () => {
   const loadAdmins = useCallback(() => api.get("/admins").then((d) => setAdmins(d.admins || [])).catch((e) => toast.error(errMsg(e))), []);
   useEffect(() => {
     api.get("/me").then((d) => setS(d.settings)).catch((e) => toast.error(errMsg(e)));
-    loadAdmins();
-  }, [loadAdmins]);
+    if (isSuper) loadAdmins();
+  }, [loadAdmins, isSuper]);
 
   const [locating, setLocating] = useState(false);
   const useHere = () => {
@@ -63,6 +65,7 @@ const SettingsPage = () => {
   };
   const act = async (a, action) => {
     if (action === "disable" && !(await confirmDialog(`Switch off ${a.fullname}'s login? They won't be able to sign in.`))) return;
+    if (action === "allow-settings" && !(await confirmDialog({ title: "Allow settings", description: `Let ${a.fullname} change salon settings, including the UPI ID that customers pay? You’ll get an alert whenever an Admin changes the UPI ID.`, confirmText: "Allow", destructive: false }))) return;
     if (action === "reset" && !(await confirmDialog({ title: "Reset password", description: `Give ${a.fullname} a new temporary password?`, confirmText: "Reset", destructive: false }))) return;
     try {
       const d = await api.post(`/admins/${a._id}/${action}`);
@@ -78,7 +81,7 @@ const SettingsPage = () => {
   const set = (k, v) => setS({ ...s, [k]: v });
   return (
     <div className="space-y-4 p-4 md:p-6">
-      <PageHeader icon={Settings} title="Salon settings" subtitle="Only the Super Admin can change these." back="/" />
+      <PageHeader icon={Settings} title="Salon settings" subtitle={isSuper ? "Only you and Admins you allow can change these." : "The Super Admin has allowed you to change these."} back="/" />
       <Card>
         <CardContent className="grid gap-3 p-4 md:grid-cols-2">
           <Field label="Salon name (on bills)"><Input value={s.salonName} onChange={(e) => set("salonName", e.target.value)} /></Field>
@@ -122,12 +125,12 @@ const SettingsPage = () => {
         </CardContent>
       </Card>
 
-      <Card>
+      {isSuper && <Card>
         <CardContent className="p-0">
           <div className="flex items-center justify-between border-b border-border p-3">
             <div>
               <p className="flex items-center gap-2 font-medium"><ShieldCheck className="h-4 w-4 text-brand" /> Admins</p>
-              <p className="text-xs text-muted-foreground">Admins run the day: bookings, customers, staff and billing. They can’t see revenue or reports, delete records, change prices or settings, or see staff pay.</p>
+              <p className="text-xs text-muted-foreground">Admins run the day: bookings, customers, staff and billing. They can’t see revenue or reports, delete records, change prices or see staff pay. They can change settings only if you allow it.</p>
             </div>
             <Button size="sm" onClick={() => setAdding({ fullname: "", username: "", email: "", phone: "" })}><Plus className="mr-1 h-4 w-4" /> Add admin</Button>
           </div>
@@ -140,8 +143,10 @@ const SettingsPage = () => {
               <div className="flex items-center gap-2">
                 <Pill className={a.level === "Super Admin" ? "bg-brand/15" : "bg-muted"}>{a.level}</Pill>
                 {a.isActive === false && <Pill className="bg-gray-100 text-gray-600">Off</Pill>}
+                {a.level === "Admin" && (a.salonPerms || []).includes("settings") && <Pill className="bg-amber-100 text-amber-800">Can change settings</Pill>}
                 {a.level === "Admin" && (
                   <>
+                    <Button size="sm" variant="ghost" onClick={() => act(a, (a.salonPerms || []).includes("settings") ? "deny-settings" : "allow-settings")}>{(a.salonPerms || []).includes("settings") ? "Remove settings" : "Allow settings"}</Button>
                     <Button size="sm" variant="ghost" onClick={() => act(a, "reset")}>Reset password</Button>
                     <Button size="sm" variant="ghost" onClick={() => act(a, a.isActive === false ? "enable" : "disable")}>{a.isActive === false ? "Switch on" : "Switch off"}</Button>
                   </>
@@ -150,7 +155,7 @@ const SettingsPage = () => {
             </div>
           ))}
         </CardContent>
-      </Card>
+      </Card>}
 
       <Dialog open={!!adding} onOpenChange={(o) => !o && setAdding(null)}>
         <DialogContent className="max-w-sm">
@@ -172,7 +177,7 @@ const SettingsPage = () => {
 };
 
 const SalonSettings = () => (
-  <LevelRoute allow={["super"]} text="Settings are only for the Super Admin.">
+  <LevelRoute allow={["super"]} perm="settings" text="Settings are only for the Super Admin and Admins they allow.">
     <SettingsPage />
   </LevelRoute>
 );
