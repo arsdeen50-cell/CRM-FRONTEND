@@ -1,12 +1,12 @@
 import {
   LayoutDashboard, CheckSquare, Target, Users, CalendarClock, FileText, Trophy, Inbox, Repeat, ClipboardList,
   Briefcase, CalendarRange, Timer, Receipt, Repeat2, TrendingUp, KeyRound, UserCircle, CalendarCheck, CalendarDays,
-  Wallet, DoorOpen, UserPlus, Settings, ShieldCheck, BarChart3, BadgeCheck, ListChecks, FileUp, MessageSquareText, History, Plug, Contact, ReceiptIndianRupee, LineChart, Workflow, SlidersHorizontal, Star, Megaphone,
+  Wallet, DoorOpen, UserPlus, Settings, ShieldCheck, BarChart3, BadgeCheck, ListChecks, FileUp, MessageSquareText, History, Plug, Contact, ReceiptIndianRupee, LineChart, Workflow, SlidersHorizontal, Star, Megaphone, Building2,
 } from "lucide-react";
 import { pageHidden } from "@/constants/brand";
 
 /* Every page in one place. `show` decides who sees it (the API enforces access; this just hides links
-   people can't use). ctx = { admin, sales, outreach, influencers, teamLead }. The sidebar, the CRM page and the
+   people can't use). ctx = { admin, sales, outreach, influencers, teamLead, billing }. The sidebar, the CRM page and the
    Ctrl+K search all read this list. */
 export const NAV_GROUPS = [
   {
@@ -63,6 +63,7 @@ export const NAV_GROUPS = [
       { label: "Revenue & forecast", to: "/crm/revenue", icon: LineChart },
       { label: "Profit per client", to: "/crm/profitability", icon: TrendingUp },
       { label: "Client portal", to: "/crm/portal", icon: KeyRound },
+      { label: "Clients & Billing", to: "/crm/billing", icon: Building2, show: (c) => c.admin && c.billing },
     ],
   },
   {
