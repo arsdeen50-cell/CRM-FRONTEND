@@ -57,6 +57,8 @@ const PortalAccess = lazy(() => import("./pages/Crm/PortalAccess"));
 const TimeTracking = lazy(() => import("./pages/Crm/TimeTracking"));
 const Profitability = lazy(() => import("./pages/Crm/Profitability"));
 const ActiveClients = lazy(() => import("./pages/Crm/ActiveClients"));
+const SaasClients = lazy(() => import("./pages/Crm/Billing/SaasClients"));
+const SaasClientDetail = lazy(() => import("./pages/Crm/Billing/SaasClientDetail"));
 const ContentTracker = lazy(() => import("./pages/Crm/ContentTracker"));
 const Integrations = lazy(() => import("./pages/Crm/Integrations"));
 const PublicLeadForm = lazy(() => import("./pages/Public/PublicLeadForm"));
@@ -236,6 +238,9 @@ function App() {
         { path: "crm/retainers", element: <Retainers /> },
         { path: "crm/content", element: <ContentCalendar /> },
         { path: "crm/active-clients", element: <ActiveClients /> },
+        // Clients & Billing: Arsdeen CRM subscriptions (the API also checks the owner)
+        { path: "crm/billing", element: <SaasClients /> },
+        { path: "crm/billing/:id", element: <SaasClientDetail /> },
         { path: "crm/content-tracker", element: <ContentTracker /> },
         { path: "crm/influencers", element: <InfluencersRoute><Influencers /></InfluencersRoute> },
         { path: "crm/influencers/:id", element: <InfluencersRoute><InfluencerDetail /></InfluencersRoute> },
