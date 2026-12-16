@@ -115,6 +115,8 @@ export const SALON_NAV_GROUPS = [
       { label: "Billing", to: "/salon/billing", icon: Receipt },
       { label: "Services & prices", to: "/salon/services", icon: Scissors },
       { label: "Staff", to: "/salon/staff", icon: UserCog },
+      // An Admin the Super Admin has allowed to change settings (the owner sees it under Owner)
+      { label: "Salon settings", to: "/salon/settings", icon: Settings, show: (c) => c.level === "admin" && (c.salonPerms || []).includes("settings") },
     ],
   },
   {

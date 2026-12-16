@@ -29,7 +29,7 @@ export const refreshSalonMe = () => {
   meCache = null;
   mePromise = null;
 };
-export const useSalonMe = () => {
+export const useSalonMe = (enabled = true) => {
   const token = localStorage.getItem("token");
   if (meToken !== token) {
     refreshSalonMe();
@@ -38,12 +38,13 @@ export const useSalonMe = () => {
   const [data, setData] = useState(meCache);
   useEffect(() => {
     let alive = true;
+    if (!enabled) return undefined;
     if (!mePromise) mePromise = api.get("/me").then((d) => (meCache = d)).catch(() => (meCache = { settings: {}, options: {} }));
     mePromise.then((d) => alive && setData(d));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [enabled]);
   return data || { settings: {}, options: {}, loading: true };
 };
 
@@ -110,7 +111,11 @@ export const NoAccess = ({ text = "This page is for the salon's admins." }) => (
 );
 
 // Shows children only to the given levels
-export const LevelRoute = ({ allow, children, text }) => {
+// perm: an Admin the Super Admin has given this right (e.g. "settings") may also open the page
+export const LevelRoute = ({ allow, perm, children, text }) => {
   const level = useLevel();
-  return allow.includes(level) ? children : <NoAccess text={text} />;
+  const me = useSalonMe(!!perm && level === "admin");
+  if (allow.includes(level)) return children;
+  if (perm && level === "admin" && me.loading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  return perm && level === "admin" && (me.perms || []).includes(perm) ? children : <NoAccess text={text} />;
 };
